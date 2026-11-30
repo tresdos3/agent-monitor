@@ -8,10 +8,12 @@ SESSION="agent-monitor-lab-$$"
 PASS=0
 FAIL=0
 WARN=0
+SKIP=0
 
 ok()   { echo "PASS: $1"; PASS=$((PASS + 1)); }
 bad()  { echo "FAIL: $1"; FAIL=$((FAIL + 1)); }
 warn() { echo "WARN: $1"; WARN=$((WARN + 1)); }
+skip() { echo "SKIP: $1 (environment)"; SKIP=$((SKIP + 1)); }
 
 cleanup() { tmux kill-session -t "$SESSION" 2>/dev/null || true; }
 trap cleanup EXIT
@@ -50,27 +52,51 @@ if echo "$MONITOR_TEST" | grep -q "6 passed"; then ok "fixture monitor observati
 PASS_ONLY="$(cd "$FIXTURE" && npm run test:pass 2>&1)"
 if echo "$PASS_ONLY" | grep -q "2 passed"; then ok "fixture test:pass works"; else bad "fixture test:pass did not pass"; fi
 
+# --- monitor observation coverage ---
+echo
+echo "--- monitor observation coverage ---"
+for token in executionOverrides isTransientInterruption inferAgentFromTitle observedSessions; do
+  if grep -Rq "$token" "$ROOT/src"; then ok "plugin source covers $token"; else bad "plugin source missing $token"; fi
+done
+if grep -Rq "statusNoteFromEvent" "$FIXTURE/src" && grep -Rq "observedDefinitionAgents" "$FIXTURE/src"; then
+  ok "fixture simulation covers retry notes and observed-only linking"
+else
+  bad "fixture simulation missing retry/observed rules"
+fi
+ROOT_TEST="$(cd "$ROOT" && pnpm test 2>&1)"
+if echo "$ROOT_TEST" | grep -q "118 passed"; then ok "root suite has 118 passing tests"; else bad "root suite count differs from 118"; fi
+if (cd "$ROOT" && pnpm typecheck >/dev/null 2>&1); then ok "root typecheck passes"; else bad "root typecheck failed"; fi
+
 # --- fixture git state ---
 echo
 echo "--- fixture git state ---"
-GIT_STATUS="$(cd "$FIXTURE" && git status --short 2>/dev/null || true)"
-for pattern in "^ D docs/old-notes.md" "^ M src/api.ts" "?? src/generated.ts"; do
-  if echo "$GIT_STATUS" | grep -q "$pattern"; then ok "fixture git state: $pattern"; else warn "fixture git state missing: $pattern"; fi
-done
+FIXTURE_GIT_ROOT="$(cd "$FIXTURE" && git rev-parse --show-toplevel 2>/dev/null || true)"
+if [[ "$FIXTURE_GIT_ROOT" == "$FIXTURE" ]]; then
+  GIT_STATUS="$(cd "$FIXTURE" && git status --short 2>/dev/null || true)"
+  for pattern in "^ D docs/old-notes.md" "^ M src/api.ts" "?? src/generated.ts"; do
+    if echo "$GIT_STATUS" | grep -q "$pattern"; then ok "fixture git state: $pattern"; else warn "fixture git state missing: $pattern"; fi
+  done
+else
+  skip "fixture git state (fixture has no nested git repository here; top-level is $FIXTURE_GIT_ROOT)"
+fi
 
 # --- API assertions ---
 echo
 echo "--- API assertions ---"
 SESSION_JSON="$(cd "$FIXTURE" && opencode api get "/api/session?directory=$FIXTURE&limit=100" 2>/dev/null || true)"
-if [[ -n "$SESSION_JSON" ]] && command -v jq >/dev/null; then
+if [[ -z "$SESSION_JSON" ]] || ! command -v jq >/dev/null; then
+  warn "could not query API or jq unavailable"
+else
   ROOTS="$(echo "$SESSION_JSON" | jq -r '[.data[] | select(has("parentID") | not)] | length' 2>/dev/null || echo 0)"
   CHILDREN="$(echo "$SESSION_JSON" | jq -r '[.data[] | select(has("parentID"))] | length' 2>/dev/null || echo 0)"
-  if [[ "$CHILDREN" -gt 0 ]]; then ok "API reports child sessions ($CHILDREN)"; else warn "no child sessions in API yet"; fi
-  if [[ "$ROOTS" -gt 0 ]]; then ok "API reports root sessions ($ROOTS)"; else warn "no sessions in API yet"; fi
-  OUTCOMES="$(echo "$SESSION_JSON" | jq -r '[.data[] | .outcome] | unique | join(",")' 2>/dev/null || echo '')"
-  echo "observed outcomes: ${OUTCOMES:-none}"
-else
-  warn "could not query API or jq unavailable"
+  if [[ "$ROOTS" -eq 0 && "$CHILDREN" -eq 0 ]]; then
+    skip "API session assertions (no sessions in the fixture location)"
+  else
+    if [[ "$CHILDREN" -gt 0 ]]; then ok "API reports child sessions ($CHILDREN)"; else warn "no child sessions in API yet"; fi
+    if [[ "$ROOTS" -gt 0 ]]; then ok "API reports root sessions ($ROOTS)"; else warn "no sessions in API yet"; fi
+    OUTCOMES="$(echo "$SESSION_JSON" | jq -r '[.data[] | .outcome] | unique | join(",")' 2>/dev/null || echo '')"
+    echo "observed outcomes: ${OUTCOMES:-none}"
+  fi
 fi
 
 # --- TUI harness (best effort) ---
@@ -136,7 +162,7 @@ if command -v tmux >/dev/null; then
   tmux kill-session -t "$SESSION" 2>/dev/null || true
   ok "TUI harness completed (text-level only)"
 else
-  warn "tmux unavailable — skipped TUI harness"
+  skip "TUI harness (tmux unavailable)"
 fi
 
 echo
@@ -148,6 +174,6 @@ echo "4. Run scenario 2 and decide the permission prompt yourself (no auto-appro
 echo "5. If completed agents stay green, record it in docs/BUG-agent-state-stale.md."
 
 echo
-echo "=== SUMMARY: $PASS passed, $FAIL failed, $WARN warnings ==="
+echo "=== SUMMARY: $PASS passed, $FAIL failed, $WARN warnings, $SKIP skipped ==="
 [[ "$FAIL" -gt 0 ]] && exit 1
 exit 0

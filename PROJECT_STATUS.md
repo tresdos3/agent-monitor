@@ -20,10 +20,12 @@ still requires explicit owner approval (the original name is taken on npm).
   by a clear title prefix (inferred, labeled as such).
 - `CURRENT ACTIVITY` follows live agent switches: the TUI consumes
   `session.agent.selected` and `buildAgentTree()` applies the override (fix #1).
-- `pnpm test:lab` passes on 2026-11-25: 27 passed, 0 failed, 0 warnings
-  (static config, fixture baseline, API assertions, and the tmux TUI harness).
-  The fixture baseline is now 9 passed / 1 intentional failure; scenario 10
-  adds six monitor-observation validations.
+- `pnpm test:lab` passes: 16 passed, 0 failed, 1 warning (host 2.4.3 vs pinned
+  SDK 2.4.1), 3 environment skips (no nested fixture git repo, no sessions in
+  that location, tmux unavailable). It now checks plugin source coverage for
+  the new observation rules, the 118-test root suite, typecheck, and both
+  fixture counts. The fixture baseline is 9 passed / 1 intentional failure;
+  scenario 10 adds six monitor-observation validations.
 - pnpm migration verified: `packageManager: pnpm@12.4.2`, `pnpm-lock.yaml`,
   `pnpm-workspace.yaml` with the esbuild build-script allowlist; no
   `package-lock.json`. `pnpm peers check` reports no issues.
