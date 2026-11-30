@@ -130,3 +130,24 @@ test command was run by this docs agent; `npm test` (3 pass / 1 fail) and
 `npm run test:pass` (2 pass) remain documented expectations from `TEST_LAB.md`,
 not a fresh observation. No permission request was approved, no file was
 deleted, and no source file was modified by this agent.
+
+## Monitor observation validations (2026-11-30)
+
+Added `fixtures/events/scenario-10-monitor-observation.json` with repeatable
+inputs for live execution, transient and terminal interruptions, host retry
+status, delegated sessions with generic `agent: "general"`, and historical
+sessions. `src/monitor-scenarios.ts` is a fixture-only simulation of the
+observation rules; it has no plugin or host SDK imports, keeping fixture
+simulation separate from the real adapters. `tests/monitor-scenarios.test.ts`
+validates:
+
+- running → completed from execution events,
+- `shutdown` / `superseded` interruptions as lifecycle handoffs,
+- `user` / `inactivity` interruptions as terminal idle,
+- retry as a note without changing a running status,
+- subagent role inference from clear title prefixes only,
+- definition linking restricted to sessions observed by this monitor instance.
+
+Observed result after running `npm test`: **9 passed / 1 failed**, with the one
+failure still the intentional duplicate-onboarding case from Scenario 6.
+`npm run test:pass` remains 2 passed (API suite only).

@@ -7,6 +7,7 @@
   "scripts": {
     "test": "vitest run",
     "test:pass": "vitest run tests/api.test.ts",
+    "test:monitor": "vitest run tests/monitor-scenarios.test.ts",
     "check": "vitest run tests/api.test.ts"
   },
   "devDependencies": {

@@ -22,6 +22,8 @@ still requires explicit owner approval (the original name is taken on npm).
   `session.agent.selected` and `buildAgentTree()` applies the override (fix #1).
 - `pnpm test:lab` passes on 2026-11-25: 27 passed, 0 failed, 0 warnings
   (static config, fixture baseline, API assertions, and the tmux TUI harness).
+  The fixture baseline is now 9 passed / 1 intentional failure; scenario 10
+  adds six monitor-observation validations.
 - pnpm migration verified: `packageManager: pnpm@12.4.2`, `pnpm-lock.yaml`,
   `pnpm-workspace.yaml` with the esbuild build-script allowlist; no
   `package-lock.json`. `pnpm peers check` reports no issues.
@@ -60,7 +62,7 @@ still requires explicit owner approval (the original name is taken on npm).
 - Phase 5 additions: `scripts/verify-compat.mjs`, stability/degradation tests,
   finalized installation and release docs.
 - Package version: `1.0.0`.
-- Fake repository `agent-monitor-fixtures/` with 8 scenario fixtures.
+- Fake repository `agent-monitor-fixtures/` with 10 scenario fixtures.
 - All required documentation.
 
 ## Deliberately not delivered

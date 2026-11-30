@@ -20,8 +20,9 @@ The fake repo must have its dev dependencies installed:
 ```sh
 cd agent-monitor-fixtures
 npm install
-npm test                       # expected: 3 pass / 1 fail (intentional)
+npm test                       # expected: 9 pass / 1 fail (intentional)
 npm run test:pass              # expected: 2 pass
+npm run test:monitor           # monitor observation validations only: 6 pass
 ```
 
 ## 1. Load the plugin
@@ -129,7 +130,7 @@ Use test-agent to run npm test.
 
 **Expected:**
 
-- `npm test` result: **3 passed / 1 failed** (intentional).
+- `npm test` result: **9 passed / 1 failed** (intentional; six new monitor observation validations pass).
 - Timeline: `✕ Tool failed` / `✕ Execution failed` events with details.
 - Overview: `FAILED` counter becomes 1.
 
@@ -262,6 +263,33 @@ Copy `fixtures/missing-evidence/` outside this repo and open the plugin there.
 - Harness tab: `Missing` / `Unavailable`
 - Usage tab: `Unavailable` for missing token/cost data
 - No fabricated values, no crash
+
+---
+
+## 12. Scenario 10 — Monitor observation validations
+
+Run:
+
+```sh
+npm run test:monitor
+```
+
+**Expected:** 6 passing validations against
+`fixtures/events/scenario-10-monitor-observation.json`:
+
+- `session.execution.started` → running, terminal event → completed.
+- `session.execution.interrupted` with `shutdown` / `superseded` is a lifecycle
+  handoff and does not cancel a running state.
+- `user` / `inactivity` interruptions yield idle.
+- a host `session.status: retry` is shown as a note, not a fabricated status.
+- delegated sessions with `agent: "general"` are linked only by a clear title
+  prefix; ambiguous titles stay unknown.
+- only sessions observed by this monitor instance may link to a definition, so
+  historical sessions cannot mark unused agents as completed.
+
+`npm test` therefore reports **9 passed / 1 failed** (the intentional Scenario 6
+failure). The fixture simulation in `src/monitor-scenarios.ts` has no plugin or
+host SDK imports — real host adapters live in the parent project.
 
 ---
 

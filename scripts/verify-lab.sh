@@ -44,7 +44,9 @@ echo
 echo "--- fixture baseline ---"
 FIXTURE_TEST="$(cd "$FIXTURE" && npm test 2>&1)"
 if echo "$FIXTURE_TEST" | grep -q "1 failed"; then ok "fixture npm test has intentional failure"; else bad "fixture npm test missing expected failure"; fi
-if echo "$FIXTURE_TEST" | grep -q "3 passed"; then ok "fixture npm test has 3 passing tests"; else warn "fixture passing count differs from 3"; fi
+if echo "$FIXTURE_TEST" | grep -q "9 passed"; then ok "fixture npm test has 9 passing tests"; else warn "fixture passing count differs from 9"; fi
+MONITOR_TEST="$(cd "$FIXTURE" && npm run test:monitor 2>&1)"
+if echo "$MONITOR_TEST" | grep -q "6 passed"; then ok "fixture monitor observation validations pass"; else bad "fixture monitor validations did not pass"; fi
 PASS_ONLY="$(cd "$FIXTURE" && npm run test:pass 2>&1)"
 if echo "$PASS_ONLY" | grep -q "2 passed"; then ok "fixture test:pass works"; else bad "fixture test:pass did not pass"; fi
 

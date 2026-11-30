@@ -1,0 +1,100 @@
+{
+  "scenario": "monitor-observation",
+  "description": "Repeatable inputs for live agent/subagent status observation. Host event shapes are v2.4.3; this fixture never imports plugin code.",
+  "hostVersion": "2.4.3",
+  "agentIDs": ["architect", "backend", "planner", "plugin", "reviewer", "tester"],
+  "liveExecution": [
+    {
+      "id": "evt-900",
+      "created": 1796048321951,
+      "type": "session.execution.started",
+      "data": { "sessionID": "ses-live" }
+    },
+    {
+      "id": "evt-901",
+      "created": 1796048323000,
+      "type": "session.execution.succeeded",
+      "data": { "sessionID": "ses-live" }
+    }
+  ],
+  "startedOnly": [
+    {
+      "id": "evt-902",
+      "created": 1796048321951,
+      "type": "session.execution.started",
+      "data": { "sessionID": "ses-running" }
+    }
+  ],
+  "transientInterruptions": [
+    {
+      "id": "evt-903",
+      "created": 1796048459832,
+      "type": "session.execution.interrupted",
+      "data": { "sessionID": "ses-live", "reason": "shutdown" }
+    },
+    {
+      "id": "evt-904",
+      "created": 1796048459833,
+      "type": "session.execution.interrupted",
+      "data": { "sessionID": "ses-live", "reason": "superseded" }
+    }
+  ],
+  "terminalInterruptions": [
+    {
+      "id": "evt-905",
+      "created": 1796048459834,
+      "type": "session.execution.interrupted",
+      "data": { "sessionID": "ses-live", "reason": "user" }
+    },
+    {
+      "id": "evt-906",
+      "created": 1796048459835,
+      "type": "session.execution.interrupted",
+      "data": { "sessionID": "ses-live", "reason": "inactivity" }
+    }
+  ],
+  "retryStatus": {
+    "id": "evt-907",
+    "created": 1796048370000,
+    "type": "session.status",
+    "data": {
+      "sessionID": "ses-retry",
+      "status": {
+        "type": "retry",
+        "attempt": 2,
+        "message": "Retry due · attempt 2 · Streaming response failed: [502] error code: 502",
+        "next": 3
+      }
+    }
+  },
+  "sessions": [
+    {
+      "id": "ses-sub-reviewer",
+      "parentID": "ses-root",
+      "agent": "general",
+      "title": "Reviewer reviews M8 implementation",
+      "time": { "created": 1795806473905, "updated": 1795807460952 }
+    },
+    {
+      "id": "ses-sub-tester",
+      "parentID": "ses-root",
+      "agent": "general",
+      "title": "Tester executes M8 verification",
+      "time": { "created": 1795806474000, "updated": 1795807461000 }
+    },
+    {
+      "id": "ses-sub-unknown",
+      "parentID": "ses-root",
+      "agent": "general",
+      "title": "Design patrol usage",
+      "time": { "created": 1795806475000, "updated": 1795807462000 }
+    },
+    {
+      "id": "ses-historical",
+      "agent": "reviewer",
+      "outcome": "succeeded",
+      "time": { "created": 1795700000000, "updated": 1795700001000 }
+    }
+  ],
+  "observedSessionIDs": ["ses-sub-reviewer", "ses-sub-tester"]
+}

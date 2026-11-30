@@ -42,6 +42,11 @@ All notable changes to this project are documented here.
 
 ### Changed
 
+- The fake repository gained scenario 10 and six monitor-observation
+  validations (live execution, transient/terminal interruptions, retry notes,
+  delegated-role inference, and observed-only definition linking). The fixture
+  baseline is now 9 passed / 1 intentional failure; the LAB verifier checks
+  both counts.
 - Added regression coverage for duplicate agent IDs (stale running + newer
   completed), RPC-safe normalization, and quota detection; extended the LAB
   verifier with harness evidence labels, a visible changed-file check, and a
