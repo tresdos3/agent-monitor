@@ -138,16 +138,25 @@ export default Plugin.define({
         executionOverrides: executionOverrides(),
       }),
     )
+    // Only sessions with a live signal observed by this monitor instance may
+    // drive a definition. Historical sessions from before the plugin loaded
+    // must not mark unused agents as completed.
+    const observedSessions = createMemo(
+      () => new Set([...executionStates().keys(), ...statusOverrides().keys(), ...activeSessions()]),
+    )
+
     const definitions = createMemo(() =>
       linkDefinitions(
         filterVisibleDefinitions(agentDefinitions()),
-        nodes().map((node) => ({
-          id: node.id,
-          agent: node.agent,
-          lastActivity: node.lastActivity,
-          status: node.status === "waiting" ? "unknown" : node.status,
-          statusNote: node.statusNote,
-        })),
+        nodes()
+          .filter((node) => observedSessions().has(node.id))
+          .map((node) => ({
+            id: node.id,
+            agent: node.agent,
+            lastActivity: node.lastActivity,
+            status: node.status === "waiting" ? "unknown" : node.status,
+            statusNote: node.statusNote,
+          })),
       ),
     )
     const filteredTimeline = createMemo(() => ({
@@ -577,17 +586,25 @@ export default Plugin.define({
         const data = event.data as { sessionID?: unknown; status?: { type?: unknown } }
         const sessionID = typeof data?.sessionID === "string" ? data.sessionID : undefined
         const rawStatus = typeof data?.status?.type === "string" ? data.status.type : undefined
-        if (sessionID && rawStatus && !executionOverrides().has(sessionID)) {
+        if (sessionID && rawStatus) {
           const mapped = mapSessionStatus(rawStatus)
-          if (!terminalSessions.has(sessionID)) {
-            setStatusOverrides((previous) => new Map(previous).set(sessionID, mapped.status))
+          const hasExecution = executionOverrides().has(sessionID)
+          if (!hasExecution) {
+            if (!terminalSessions.has(sessionID)) {
+              setStatusOverrides((previous) => new Map(previous).set(sessionID, mapped.status))
+            }
+            setStatusNotes((previous) => {
+              const next = new Map(previous)
+              if (mapped.note) next.set(sessionID, mapped.note)
+              else next.delete(sessionID)
+              return next
+            })
+          } else if (mapped.note) {
+            // A retry is a host-observed event, not an inferred agent state.
+            // Keep the running execution but surface the note.
+            const note = mapped.note
+            setStatusNotes((previous) => new Map(previous).set(sessionID, note))
           }
-          setStatusNotes((previous) => {
-            const next = new Map(previous)
-            if (mapped.note) next.set(sessionID, mapped.note)
-            else next.delete(sessionID)
-            return next
-          })
         }
         const normalized = normalizeEvent(event)
         if (normalized) setTimeline((state) => appendUnique(state, normalized, 200))

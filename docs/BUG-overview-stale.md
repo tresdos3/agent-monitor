@@ -93,3 +93,5 @@ Running 0   Waiting 0   Completed 0   Failed 0
 - `session.status: retry` is displayed as running with a `retry` note only when no execution override is active.
 - `session.execution.interrupted` with reason `shutdown` or `superseded` is treated as a lifecycle handoff, not an agent result, so it no longer shows a false `interrupted` row or cancels a replacement run. Only `user` and `inactivity` interruptions mark an agent interrupted.
 - Host delegated sessions report `agent: "general"`. Their project role is inferred only from a clear session-title prefix matching a visible agent definition; when there is no match, the agent stays unknown rather than being guessed. This inference is reported as such and never overrides an explicit `session.agent.selected`.
+- A definition shows status only for sessions observed by the current monitor instance. Historical sessions from before the plugin loaded no longer mark unused agents as completed.
+- `session.status: retry` is displayed as a host-observed note while the execution stays running; the final terminal event from the host remains authoritative.

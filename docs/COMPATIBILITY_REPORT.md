@@ -178,6 +178,8 @@ call, and never changes agent state. Evidence is labeled `observed`.
   is a secondary hint and is ignored while an execution override is active.
   `session.execution.interrupted` with reason `shutdown`/`superseded` is a
   lifecycle handoff and does not set a terminal state.
+- Definitions only reflect sessions observed by the current monitor instance,
+  so historical sessions cannot mark unused agents as completed.
 - Delegated sessions report `agent: "general"`; their project role is inferred
   only from a clear session-title prefix and labeled as inference. No match
   leaves the agent unknown, and explicit `session.agent.selected` always wins.
