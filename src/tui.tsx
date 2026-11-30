@@ -6,7 +6,13 @@ import {
   permissionRequestToView,
   type PermissionView,
 } from "./adapters/permissions/permission.js"
-import { agentInfoToDefinition, filterVisibleDefinitions, linkDefinitions } from "./adapters/agents/definitions.js"
+import {
+  agentInfoToDefinition,
+  filterVisibleDefinitions,
+  inferAgentFromTitle,
+  isGenericAgentID,
+  linkDefinitions,
+} from "./adapters/agents/definitions.js"
 import { projectFromVcs } from "./adapters/git/vcs.js"
 import { inspectHarness } from "./adapters/harness/inspector.js"
 import { testEvidenceFromEvents } from "./adapters/project/test-evidence.js"
@@ -107,12 +113,28 @@ export default Plugin.define({
     }
     context.renderer.on("resize", onResize)
 
+    // Delegated sessions report `agent: "general"`, so their project role is
+    // inferred from a clear title prefix. Explicit selections always win.
+    const inferredAgents = createMemo(() => {
+      const visible = filterVisibleDefinitions(agentDefinitions())
+      const result = new Map<string, string>()
+      for (const session of sessions()) {
+        if (!session.parentID || !isGenericAgentID(session.agent)) continue
+        const inferred = inferAgentFromTitle(session.title, visible)
+        if (inferred) result.set(session.id, inferred)
+      }
+      return result
+    })
+    const effectiveAgentOverrides = createMemo(
+      () => new Map([...inferredAgents(), ...agentOverrides()]),
+    )
+
     const nodes = createMemo(() =>
       buildAgentTree(sessions(), {
         statusOverrides: statusOverrides(),
         statusNotes: statusNotes(),
         activeSessions: activeSessions(),
-        agentOverrides: agentOverrides(),
+        agentOverrides: effectiveAgentOverrides(),
         executionOverrides: executionOverrides(),
       }),
     )

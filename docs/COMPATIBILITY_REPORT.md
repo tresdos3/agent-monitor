@@ -178,6 +178,9 @@ call, and never changes agent state. Evidence is labeled `observed`.
   is a secondary hint and is ignored while an execution override is active.
   `session.execution.interrupted` with reason `shutdown`/`superseded` is a
   lifecycle handoff and does not set a terminal state.
+- Delegated sessions report `agent: "general"`; their project role is inferred
+  only from a clear session-title prefix and labeled as inference. No match
+  leaves the agent unknown, and explicit `session.agent.selected` always wins.
 - Live agent switches are observed through `session.agent.selected`. The TUI
   keeps an `agentOverrides` map and `buildAgentTree()` applies it over the
   session snapshot, so agent state follows observed events instead of the
