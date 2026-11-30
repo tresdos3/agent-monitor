@@ -28,6 +28,10 @@ All notable changes to this project are documented here.
 - Terminal session IDs are latched so a late `session.status: busy` cannot
   briefly turn a completed agent green again. A new execution clears the latch.
   Found by a live scenario 1 delegation run and covered by an integration test.
+- `CURRENT ACTIVITY` now shows live tool and file activity. The TUI subscribes
+  to `session.tool.*` events directly, and the selector reports the latest
+  observed tool/file instead of the first; duration uses the latest execution
+  start (fixes #2). This works even when RPC history is unavailable.
 
 ### Changed
 

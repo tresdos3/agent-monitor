@@ -54,7 +54,8 @@ Agent Monitor
 2. Events are normalized into `NormalizedEvent` and held in a bounded buffer.
 3. The server part exposes them through the `AgentMonitor` RPC contract.
 4. TUI part combines RPC events with `context.data.on` and
-   `context.data.session.*` reads.
+   `context.data.session.*` reads. Tool activity is subscribed directly from
+   `session.tool.*` events, so it does not depend on RPC history being ready.
 5. A pure reducer builds sidebar view models.
 6. UI components render only view models and never see raw SDK events.
 
