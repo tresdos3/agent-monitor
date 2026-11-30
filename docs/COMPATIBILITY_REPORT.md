@@ -146,6 +146,8 @@ call, and never changes agent state. Evidence is labeled `observed`.
 1. Sidebar visibility is user-controlled and layout-dependent.
 2. `filesystem.changed` has no `sessionID`; file→agent attribution is inferred only.
 3. `session.tool.called` has no tool name; the name is in `session.tool.input.started`.
+   The TUI subscribes to both live, so `CURRENT ACTIVITY` no longer depends on
+   RPC history for tool/file evidence.
 4. No test/build result events; only shell tool observation is possible.
 5. "Waiting" agents must be derived from pending permissions/forms.
 6. Local REST API is authenticated; tests use the generated client or `opencode api`.
@@ -159,6 +161,9 @@ call, and never changes agent state. Evidence is labeled `observed`.
 9. On a fresh host server the RPC endpoint can briefly return
    `rpc.unavailable` while plugins are still loading. The TUI degrades to
    `History live-only` and continues with live `context.data.on` events.
+10. RPC history hydration is one-shot; a server part that starts late leaves the
+    TUI in `History live-only`. Live subscriptions cover activity, but historical
+    RPC data is not retried.
 
 ## Adopted mitigations
 

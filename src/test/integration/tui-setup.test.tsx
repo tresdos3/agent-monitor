@@ -182,6 +182,10 @@ const OBSERVED_EVENTS = [
   "session.usage.updated",
   "vcs.branch.updated",
   "agent.updated",
+  "session.tool.input.started",
+  "session.tool.called",
+  "session.tool.success",
+  "session.tool.failed",
 ]
 
 describe("Phase 2 timeline and permission TUI setup", () => {
@@ -376,6 +380,22 @@ describe("Phase 2 timeline and permission TUI setup", () => {
     const cleanup = await (monitor.setup as (context: unknown) => unknown)(ctx.context)
     expect(cleanup).toBeTypeOf("function")
     expect(() => (cleanup as () => void)()).not.toThrow()
+  })
+
+  it("consumes a live tool event without crashing", async () => {
+    const ctx = makeContext()
+    const cleanup = await (monitor.setup as (context: unknown) => unknown)(ctx.context)
+
+    expect(() =>
+      ctx.handlers.get("session.tool.called")?.({
+        id: "evt-tool",
+        created: 1730000000000,
+        type: "session.tool.called",
+        data: { sessionID: "ses-1", id: "call-1", input: { filePath: "src/api.ts" }, executed: true },
+      }),
+    ).not.toThrow()
+
+    ;(cleanup as () => void)()
   })
 
   it("disposes all subscriptions across repeated load cycles", async () => {

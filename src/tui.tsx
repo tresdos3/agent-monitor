@@ -418,6 +418,23 @@ export default Plugin.define({
         void refreshPermissions()
       }),
     )
+    // Tool events are the only observable source of Tool/File activity in the
+    // TUI. Subscribe directly so activity works when RPC history is unavailable
+    // or the server part loads late; appendUnique dedupes against RPC pushes.
+    for (const type of [
+      "session.tool.input.started",
+      "session.tool.called",
+      "session.tool.success",
+      "session.tool.failed",
+    ] as const) {
+      stops.push(
+        context.data.on(type, (event) => {
+          const normalized = normalizeEvent(event)
+          if (normalized) setTimeline((state) => appendUnique(state, normalized, 200))
+        }),
+      )
+    }
+
     stops.push(
       context.data.on("filesystem.changed", (event) => {
         const file = event.data?.file

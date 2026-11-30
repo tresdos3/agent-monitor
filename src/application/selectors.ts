@@ -99,12 +99,13 @@ export function selectCurrentActivity(
   let started: number | undefined
 
   for (const event of events) {
-    if (event.kind === "session.execution.started" && started === undefined) started = event.created
-    if (!tool && event.kind === "tool.input.started") {
+    // Only the current execution's duration is meaningful: a new run resets it.
+    if (event.kind === "session.execution.started") started = event.created
+    if (event.kind === "tool.input.started") {
       const name = event.data.name
-      if (typeof name === "string") tool = { name, evidence: "observed" }
+      if (typeof name === "string" && name.length > 0) tool = { name, evidence: "observed" }
     }
-    if (!file && event.kind === "tool.called" && typeof event.data.input === "object" && event.data.input !== null) {
+    if (event.kind === "tool.called" && typeof event.data.input === "object" && event.data.input !== null) {
       const path = inferredFile(event.data.input as Record<string, unknown>)
       if (path) file = { path, evidence: "inferred" }
     }

@@ -76,6 +76,40 @@ describe("selectCurrentActivity", () => {
     })
   })
 
+  it("shows the latest tool and file rather than the first", () => {
+    const timeline = {
+      ...EMPTY_TIMELINE,
+      events: [
+        event("e1", 1000, "session.tool.input.started", { sessionID: "ses-backend", name: "read" }),
+        event("e2", 2000, "session.tool.called", { sessionID: "ses-backend", input: { filePath: "src/old.ts" } }),
+        event("e3", 3000, "session.tool.input.started", { sessionID: "ses-backend", name: "edit" }),
+        event("e4", 4000, "session.tool.called", { sessionID: "ses-backend", input: { filePath: "src/new.ts" } }),
+      ],
+    }
+
+    expect(selectCurrentActivity("ses-backend", timeline, nodes)).toEqual({
+      sessionID: "ses-backend",
+      agent: "backend-agent",
+      tool: { name: "edit", evidence: "observed" },
+      file: { path: "src/new.ts", evidence: "inferred" },
+      durationMs: undefined,
+    })
+  })
+
+  it("measures duration from the latest execution start", () => {
+    const timeline = {
+      ...EMPTY_TIMELINE,
+      events: [
+        event("e1", 1000, "session.execution.started", { sessionID: "ses-backend" }),
+        event("e2", 2000, "session.execution.succeeded", { sessionID: "ses-backend" }),
+        event("e3", 3000, "session.execution.started", { sessionID: "ses-backend" }),
+        event("e4", 4000, "session.tool.called", { sessionID: "ses-backend", input: { filePath: "src/api.ts" } }),
+      ],
+    }
+
+    expect(selectCurrentActivity("ses-backend", timeline, nodes)?.durationMs).toBe(1000)
+  })
+
   it("returns undefined when nothing is observable", () => {
     expect(selectCurrentActivity("missing", EMPTY_TIMELINE, nodes)).toBeUndefined()
   })
