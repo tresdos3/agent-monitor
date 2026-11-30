@@ -173,6 +173,9 @@ call, and never changes agent state. Evidence is labeled `observed`.
   `derived waiting`, and file activity as `unattributed`.
 - Permission and usage read-outs use native APIs only; no independent
   approval system or pricing database was added.
+- Durable `session.execution.*` events drive Overview status through an
+  `executionOverrides` map that outranks stale session outcomes. `session.status`
+  is a secondary hint and is ignored while an execution override is active.
 - Live agent switches are observed through `session.agent.selected`. The TUI
   keeps an `agentOverrides` map and `buildAgentTree()` applies it over the
   session snapshot, so agent state follows observed events instead of the

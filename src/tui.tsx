@@ -15,7 +15,13 @@ import { estimateCost, type ModelLike } from "./adapters/usage/pricing.js"
 import { usageFromTokens } from "./adapters/usage/usage.js"
 import { quotaNoticeFromEvents } from "./adapters/usage/quota.js"
 import { normalizeEvent, normalizeEvents } from "./application/normalize.js"
-import { buildAgentTree, mapSessionStatus, type SessionLike } from "./application/reducer.js"
+import {
+  buildAgentTree,
+  mapExecutionEvent,
+  mapSessionStatus,
+  type ExecutionEventType,
+  type SessionLike,
+} from "./application/reducer.js"
 import {
   EVENT_KINDS,
   SEVERITIES,
@@ -84,6 +90,9 @@ export default Plugin.define({
     const [statusOverrides, setStatusOverrides] = createSignal<ReadonlyMap<string, "running" | "idle">>(new Map())
     const [statusNotes, setStatusNotes] = createSignal<ReadonlyMap<string, string>>(new Map())
     const [agentOverrides, setAgentOverrides] = createSignal<ReadonlyMap<string, string>>(new Map())
+    const [executionOverrides, setExecutionOverrides] = createSignal<
+      ReadonlyMap<string, ReturnType<typeof mapExecutionEvent>>
+    >(new Map())
     const [activeSessions, setActiveSessions] = createSignal<ReadonlySet<string>>(new Set())
     const readWidth = () => context.renderer.terminalWidth || context.renderer.width || 80
     const readHeight = () => context.renderer.terminalHeight || 40
@@ -101,6 +110,7 @@ export default Plugin.define({
         statusNotes: statusNotes(),
         activeSessions: activeSessions(),
         agentOverrides: agentOverrides(),
+        executionOverrides: executionOverrides(),
       }),
     )
     const definitions = createMemo(() =>
@@ -364,9 +374,13 @@ export default Plugin.define({
         const normalized = normalizeEvent(event)
         if (!normalized) return
         const sessionID = event.data?.sessionID
-        if (typeof sessionID === "string") terminalSessions.delete(sessionID)
+        if (typeof sessionID === "string") {
+          terminalSessions.delete(sessionID)
+          setExecutionOverrides((previous) => new Map(previous).set(sessionID, "running"))
+        }
         setTimeline((state) => appendUnique(state, normalized, 200))
         setRunning((count) => count + 1)
+        scheduleRefresh()
       }),
     )
 
@@ -382,12 +396,14 @@ export default Plugin.define({
           const sessionID = event.data?.sessionID
           if (typeof sessionID !== "string") return
           terminalSessions.add(sessionID)
+          setExecutionOverrides((previous) => new Map(previous).set(sessionID, mapExecutionEvent(type)))
           setStatusOverrides((previous) => {
             const next = new Map(previous)
             next.delete(sessionID)
             return next
           })
           setStatusNotes((previous) => new Map(previous).set(sessionID, terminalNotes[type] ?? "finished"))
+          scheduleRefresh()
         }),
       )
     }
@@ -480,6 +496,13 @@ export default Plugin.define({
                 next.delete(sessionID)
                 return next
               })
+              setExecutionOverrides((previous) => {
+                if (!previous.has(sessionID)) return previous
+                const next = new Map(previous)
+                next.delete(sessionID)
+                return next
+              })
+              terminalSessions.delete(sessionID)
             }
           }
           const normalized = normalizeEvent(event)
@@ -494,7 +517,7 @@ export default Plugin.define({
         const data = event.data as { sessionID?: unknown; status?: { type?: unknown } }
         const sessionID = typeof data?.sessionID === "string" ? data.sessionID : undefined
         const rawStatus = typeof data?.status?.type === "string" ? data.status.type : undefined
-        if (sessionID && rawStatus) {
+        if (sessionID && rawStatus && !executionOverrides().has(sessionID)) {
           const mapped = mapSessionStatus(rawStatus)
           if (!terminalSessions.has(sessionID)) {
             setStatusOverrides((previous) => new Map(previous).set(sessionID, mapped.status))

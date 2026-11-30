@@ -12,6 +12,11 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+- Overview counters and agent glyphs now follow the durable execution lifecycle.
+  `session.execution.started` sets a running state, terminal events set
+  completed/failed/interrupted, and `buildAgentTree()` prefers those overrides
+  over stale session outcomes (fixes #5). A late `session.status` event can no
+  longer hide a running agent or revive a completed one.
 - `CURRENT ACTIVITY` now follows live agent switches. The TUI subscribes to
   `session.agent.selected` and applies an observed agent override, so the
   sidebar and Overview panel no longer show the agent captured when the

@@ -12,8 +12,10 @@ still requires explicit owner approval (the original name is taken on npm).
 
 - `pnpm verify:compat` passes: the host TUI 2.4.1 matches `@opencode/plugin@2.4.1`.
 - `pnpm typecheck` passes.
-- `pnpm test` passes: 106 tests across 17 files, including stability tests for
+- `pnpm test` passes: 114 tests across 17 files, including stability tests for
   5,000 events, 100 sessions, degraded RPC/VCS, and 50 cleanup cycles.
+- Overview counters and glyphs follow durable execution events; a new run
+  overrides a stale session outcome (fix #5).
 - `CURRENT ACTIVITY` follows live agent switches: the TUI consumes
   `session.agent.selected` and `buildAgentTree()` applies the override (fix #1).
 - `pnpm test:lab` passes on 2026-11-25: 27 passed, 0 failed, 0 warnings
