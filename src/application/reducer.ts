@@ -49,6 +49,8 @@ export interface AgentTreeOptions {
   readonly statusOverrides?: ReadonlyMap<string, AgentNode["status"]>
   readonly statusNotes?: ReadonlyMap<string, string>
   readonly activeSessions?: ReadonlySet<string>
+  /** Live `session.agent.selected` overrides keyed by session ID. */
+  readonly agentOverrides?: ReadonlyMap<string, string>
 }
 
 /**
@@ -86,12 +88,14 @@ export function buildAgentTree(sessions: readonly SessionLike[], options: AgentT
       statusEvidence = "observed"
     }
 
+    const agent = options.agentOverrides?.get(session.id) ?? session.agent
+
     return {
       id: session.id,
-      agent: session.agent,
+      agent,
       parentID: session.parentID,
       model: session.model ? `${session.model.providerID}/${session.model.id}` : undefined,
-      label: session.title ?? session.agent ?? session.id,
+      label: session.title ?? agent ?? session.id,
       status,
       statusEvidence,
       statusNote: options.statusNotes?.get(session.id),

@@ -118,12 +118,14 @@ V2 subagents are child sessions (`Session.Info.parentID`). The TUI combines:
 - short debounced `sync`/`invalidate` after `session.created`/`session.forked`,
 - direct `session.status` event payloads (`idle | busy | retry`) mapped into
   `AgentNode.status` with an optional `statusNote`,
+- direct `session.agent.selected` payloads (`sessionID`, `agent`) kept as an
+  agent override so `CURRENT ACTIVITY` follows live agent switches,
 - a low-frequency `client.session.active()` cross-check filtered to sessions
   from the current location.
 
-`buildAgentTree()` accepts status overrides and an active-session set so event
-data wins over stale cache values. Refresh and polling timers are cleared on
-plugin unload.
+`buildAgentTree()` accepts status overrides, an active-session set, and agent
+overrides so event data wins over stale cache values. Refresh and polling timers
+are cleared on plugin unload.
 
 ## Agent definitions
 

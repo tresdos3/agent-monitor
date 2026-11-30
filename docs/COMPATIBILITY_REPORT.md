@@ -168,6 +168,10 @@ call, and never changes agent state. Evidence is labeled `observed`.
   `derived waiting`, and file activity as `unattributed`.
 - Permission and usage read-outs use native APIs only; no independent
   approval system or pricing database was added.
+- Live agent switches are observed through `session.agent.selected`. The TUI
+  keeps an `agentOverrides` map and `buildAgentTree()` applies it over the
+  session snapshot, so agent state follows observed events instead of the
+  initial session cache. No agent is inferred from prompt text.
 - Phase 2 uses `ctx.event.subscribe({ types, signal })` in the server part and
   `context.client.rpc(AgentMonitor).events.on("normalized", ...)` in the TUI,
   with `history()` hydration. `context.data.on` remains the live source;
