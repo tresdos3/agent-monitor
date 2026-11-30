@@ -62,6 +62,30 @@ describe("buildAgentTree with live subagent state", () => {
   })
 })
 
+describe("buildAgentTree agent overrides", () => {
+  it("prefers a live agent selection over the session snapshot", () => {
+    const nodes = buildAgentTree([{ id: "ses-1", agent: "plan" }], {
+      agentOverrides: new Map([["ses-1", "build"]]),
+    })
+    expect(nodes[0].agent).toBe("build")
+    expect(nodes[0].label).toBe("build")
+  })
+
+  it("falls back to the session agent when no override exists", () => {
+    const nodes = buildAgentTree([{ id: "ses-1", agent: "plan" }])
+    expect(nodes[0].agent).toBe("plan")
+    expect(nodes[0].label).toBe("plan")
+  })
+
+  it("keeps an explicit session title over the live agent", () => {
+    const nodes = buildAgentTree([{ id: "ses-1", agent: "plan", title: "Coordinate work" }], {
+      agentOverrides: new Map([["ses-1", "build"]]),
+    })
+    expect(nodes[0].agent).toBe("build")
+    expect(nodes[0].label).toBe("Coordinate work")
+  })
+})
+
 describe("buildAgentTree", () => {
   const sessions: SessionLike[] = [
     {

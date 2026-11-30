@@ -79,6 +79,13 @@ describe("selectCurrentActivity", () => {
   it("returns undefined when nothing is observable", () => {
     expect(selectCurrentActivity("missing", EMPTY_TIMELINE, nodes)).toBeUndefined()
   })
+
+  it("uses the live agent override instead of the session snapshot", () => {
+    const overridden = buildAgentTree([{ id: "ses-backend", agent: "plan" }], {
+      agentOverrides: new Map([["ses-backend", "build"]]),
+    })
+    expect(selectCurrentActivity("ses-backend", EMPTY_TIMELINE, overridden)?.agent).toBe("build")
+  })
 })
 
 describe("isStale", () => {

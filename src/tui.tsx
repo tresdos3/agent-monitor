@@ -83,6 +83,7 @@ export default Plugin.define({
     const [section, setSection] = createSignal<MonitorSection>("overview")
     const [statusOverrides, setStatusOverrides] = createSignal<ReadonlyMap<string, "running" | "idle">>(new Map())
     const [statusNotes, setStatusNotes] = createSignal<ReadonlyMap<string, string>>(new Map())
+    const [agentOverrides, setAgentOverrides] = createSignal<ReadonlyMap<string, string>>(new Map())
     const [activeSessions, setActiveSessions] = createSignal<ReadonlySet<string>>(new Set())
     const readWidth = () => context.renderer.terminalWidth || context.renderer.width || 80
     const readHeight = () => context.renderer.terminalHeight || 40
@@ -99,6 +100,7 @@ export default Plugin.define({
         statusOverrides: statusOverrides(),
         statusNotes: statusNotes(),
         activeSessions: activeSessions(),
+        agentOverrides: agentOverrides(),
       }),
     )
     const definitions = createMemo(() =>
@@ -433,9 +435,36 @@ export default Plugin.define({
     )
     stops.push(context.data.on("agent.updated", () => void refreshAgentDefinitions()))
 
+    // The session snapshot only refreshes on status/create events, so agent
+    // switches are tracked from the observed selection event itself. The
+    // override is authoritative until the session is deleted.
+    stops.push(
+      context.data.on("session.agent.selected", (event) => {
+        const sessionID = event.data?.sessionID
+        const agent = event.data?.agent
+        if (typeof sessionID === "string" && typeof agent === "string") {
+          setAgentOverrides((previous) => new Map(previous).set(sessionID, agent))
+        }
+        const normalized = normalizeEvent(event)
+        if (normalized) setTimeline((state) => appendUnique(state, normalized, 200))
+        scheduleRefresh()
+      }),
+    )
+
     for (const type of ["session.created", "session.forked", "session.deleted"] as const) {
       stops.push(
         context.data.on(type, (event) => {
+          if (type === "session.deleted") {
+            const sessionID = event.data?.sessionID
+            if (typeof sessionID === "string") {
+              setAgentOverrides((previous) => {
+                if (!previous.has(sessionID)) return previous
+                const next = new Map(previous)
+                next.delete(sessionID)
+                return next
+              })
+            }
+          }
           const normalized = normalizeEvent(event)
           if (normalized) setTimeline((state) => appendUnique(state, normalized, 200))
           scheduleRefresh()

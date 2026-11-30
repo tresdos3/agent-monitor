@@ -1,6 +1,6 @@
 # Project Status
 
-**Last updated:** 2026-11-25
+**Last updated:** 2026-11-30
 **Declared host version:** v2.4.1 (verified by `pnpm verify:compat`)
 **Dev toolchain:** Node v26.13.1 (fnm), pnpm 12.4.2
 **Current phase:** Phase 5 — code complete
@@ -12,8 +12,10 @@ still requires explicit owner approval (the original name is taken on npm).
 
 - `pnpm verify:compat` passes: the host TUI 2.4.1 matches `@opencode/plugin@2.4.1`.
 - `pnpm typecheck` passes.
-- `pnpm test` passes: 101 tests across 17 files, including stability tests for
+- `pnpm test` passes: 106 tests across 17 files, including stability tests for
   5,000 events, 100 sessions, degraded RPC/VCS, and 50 cleanup cycles.
+- `CURRENT ACTIVITY` follows live agent switches: the TUI consumes
+  `session.agent.selected` and `buildAgentTree()` applies the override (fix #1).
 - `pnpm test:lab` passes on 2026-11-25: 27 passed, 0 failed, 0 warnings
   (static config, fixture baseline, API assertions, and the tmux TUI harness).
 - pnpm migration verified: `packageManager: pnpm@12.4.2`, `pnpm-lock.yaml`,

@@ -12,6 +12,10 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+- `CURRENT ACTIVITY` now follows live agent switches. The TUI subscribes to
+  `session.agent.selected` and applies an observed agent override, so the
+  sidebar and Overview panel no longer show the agent captured when the
+  session was first loaded (fixes #1).
 - Agent definitions now link to the **newest** session for their agent ID, so a
   stale running session cannot turn a completed agent green. The Overview
   `Running` metric now uses definition-derived counts like the rest of the panel.

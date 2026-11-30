@@ -177,6 +177,7 @@ const OBSERVED_EVENTS = [
   "filesystem.changed",
   "session.created",
   "session.forked",
+  "session.agent.selected",
   "session.deleted",
   "session.status",
   "session.usage.updated",
@@ -311,6 +312,22 @@ describe("Phase 2 timeline and permission TUI setup", () => {
     for (const handler of ctx.handlers.values()) {
       expect(() => handler({ type: "unknown" })).not.toThrow()
     }
+  })
+
+  it("consumes a live agent selection without crashing", async () => {
+    const ctx = makeContext()
+    const cleanup = await (monitor.setup as (context: unknown) => unknown)(ctx.context)
+
+    expect(() =>
+      ctx.handlers.get("session.agent.selected")?.({
+        id: "evt-agent",
+        created: 1730000000000,
+        type: "session.agent.selected",
+        data: { sessionID: "ses-1", agent: "build", previous: "plan" },
+      }),
+    ).not.toThrow()
+
+    ;(cleanup as () => void)()
   })
 
   it("ignores a late busy status for an already completed session", async () => {
