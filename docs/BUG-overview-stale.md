@@ -81,7 +81,7 @@ Running 0   Waiting 0   Completed 0   Failed 0
 ## Verification
 
 - `pnpm typecheck` passes.
-- `pnpm test` passes: 114 tests across 17 files (was 109). New coverage: execution-event mapping, live run over a stale outcome, terminal status over a late idle, durable outcome fallback, and the TUI lifecycle handlers.
+- `pnpm test` passes: 115 tests across 17 files (was 109). New coverage: execution-event mapping, transient interruption classification, live run over a stale outcome, terminal status over a late idle, durable outcome fallback, and the TUI lifecycle handlers.
 - `agent-monitor-fixtures` `npm test` keeps its documented baseline: 3 passed, 1 intentional failure.
 - Manual check still recommended before merge: run an agent and confirm `Running 1` / `●`, then `Completed 1` / `✓` (or `Failed 1` / `✕`).
 
@@ -91,3 +91,4 @@ Running 0   Waiting 0   Completed 0   Failed 0
 
 - The `activeSessions` REST poll is still gated on the monitor being open, but it is now only a fallback; durable execution events drive the live state.
 - `session.status: retry` is displayed as running with a `retry` note only when no execution override is active.
+- `session.execution.interrupted` with reason `shutdown` or `superseded` is treated as a lifecycle handoff, not an agent result, so it no longer shows a false `interrupted` row or cancels a replacement run. Only `user` and `inactivity` interruptions mark an agent interrupted.

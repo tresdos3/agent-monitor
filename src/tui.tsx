@@ -17,9 +17,11 @@ import { quotaNoticeFromEvents } from "./adapters/usage/quota.js"
 import { normalizeEvent, normalizeEvents } from "./application/normalize.js"
 import {
   buildAgentTree,
+  isTransientInterruption,
   mapExecutionEvent,
   mapSessionStatus,
   type ExecutionEventType,
+  type ExecutionState,
   type SessionLike,
 } from "./application/reducer.js"
 import {
@@ -90,9 +92,10 @@ export default Plugin.define({
     const [statusOverrides, setStatusOverrides] = createSignal<ReadonlyMap<string, "running" | "idle">>(new Map())
     const [statusNotes, setStatusNotes] = createSignal<ReadonlyMap<string, string>>(new Map())
     const [agentOverrides, setAgentOverrides] = createSignal<ReadonlyMap<string, string>>(new Map())
-    const [executionOverrides, setExecutionOverrides] = createSignal<
-      ReadonlyMap<string, ReturnType<typeof mapExecutionEvent>>
-    >(new Map())
+    const [executionStates, setExecutionStates] = createSignal<ReadonlyMap<string, ExecutionState>>(new Map())
+    const executionOverrides = createMemo(
+      () => new Map([...executionStates()].map(([id, state]) => [id, state.status] as const)),
+    )
     const [activeSessions, setActiveSessions] = createSignal<ReadonlySet<string>>(new Set())
     const readWidth = () => context.renderer.terminalWidth || context.renderer.width || 80
     const readHeight = () => context.renderer.terminalHeight || 40
@@ -376,7 +379,12 @@ export default Plugin.define({
         const sessionID = event.data?.sessionID
         if (typeof sessionID === "string") {
           terminalSessions.delete(sessionID)
-          setExecutionOverrides((previous) => new Map(previous).set(sessionID, "running"))
+          setExecutionStates((previous) =>
+            new Map(previous).set(sessionID, {
+              status: "running",
+              created: typeof event.created === "number" ? event.created : Date.now(),
+            }),
+          )
         }
         setTimeline((state) => appendUnique(state, normalized, 200))
         setRunning((count) => count + 1)
@@ -395,8 +403,38 @@ export default Plugin.define({
           setRunning((count) => Math.max(0, count - 1))
           const sessionID = event.data?.sessionID
           if (typeof sessionID !== "string") return
+          const reason = (event.data as { reason?: unknown })?.reason
+          const created = typeof event.created === "number" ? event.created : Date.now()
+
+          // A shutdown or supersede is a lifecycle handoff, not an agent
+          // result. Treating it as terminal would show a false "interrupted"
+          // row and cancel the running state of the replacement execution.
+          if (type === "session.execution.interrupted" && isTransientInterruption(reason)) {
+            terminalSessions.delete(sessionID)
+            setExecutionStates((previous) => {
+              if (!previous.has(sessionID)) return previous
+              const next = new Map(previous)
+              next.delete(sessionID)
+              return next
+            })
+            setStatusNotes((previous) => {
+              if (!previous.has(sessionID)) return previous
+              const next = new Map(previous)
+              next.delete(sessionID)
+              return next
+            })
+            scheduleRefresh()
+            return
+          }
+
+          // Events may arrive out of order; a newer execution wins.
+          const current = executionStates().get(sessionID)
+          if (current && current.created > created) return
+
           terminalSessions.add(sessionID)
-          setExecutionOverrides((previous) => new Map(previous).set(sessionID, mapExecutionEvent(type)))
+          setExecutionStates((previous) =>
+            new Map(previous).set(sessionID, { status: mapExecutionEvent(type), created }),
+          )
           setStatusOverrides((previous) => {
             const next = new Map(previous)
             next.delete(sessionID)
@@ -496,7 +534,7 @@ export default Plugin.define({
                 next.delete(sessionID)
                 return next
               })
-              setExecutionOverrides((previous) => {
+              setExecutionStates((previous) => {
                 if (!previous.has(sessionID)) return previous
                 const next = new Map(previous)
                 next.delete(sessionID)

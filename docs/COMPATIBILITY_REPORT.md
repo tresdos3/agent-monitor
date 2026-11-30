@@ -176,6 +176,8 @@ call, and never changes agent state. Evidence is labeled `observed`.
 - Durable `session.execution.*` events drive Overview status through an
   `executionOverrides` map that outranks stale session outcomes. `session.status`
   is a secondary hint and is ignored while an execution override is active.
+  `session.execution.interrupted` with reason `shutdown`/`superseded` is a
+  lifecycle handoff and does not set a terminal state.
 - Live agent switches are observed through `session.agent.selected`. The TUI
   keeps an `agentOverrides` map and `buildAgentTree()` applies it over the
   session snapshot, so agent state follows observed events instead of the

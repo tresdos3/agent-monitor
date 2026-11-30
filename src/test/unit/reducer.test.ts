@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import {
   appendEvent,
   buildAgentTree,
+  isTransientInterruption,
   mapExecutionEvent,
   mapSessionStatus,
   type SessionLike,
@@ -74,6 +75,13 @@ describe("durable execution overrides", () => {
     expect(mapExecutionEvent("session.execution.succeeded")).toBe("completed")
     expect(mapExecutionEvent("session.execution.failed")).toBe("failed")
     expect(mapExecutionEvent("session.execution.interrupted")).toBe("idle")
+  })
+
+  it("classifies shutdown and supersede interruptions as transient handoffs", () => {
+    expect(isTransientInterruption("shutdown")).toBe(true)
+    expect(isTransientInterruption("superseded")).toBe(true)
+    expect(isTransientInterruption("user")).toBe(false)
+    expect(isTransientInterruption("inactivity")).toBe(false)
   })
 
   it("shows a new run even when the session has a stale outcome", () => {

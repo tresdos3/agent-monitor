@@ -427,6 +427,13 @@ describe("Phase 2 timeline and permission TUI setup", () => {
     expect(() => send("session.execution.failed", "evt-fail", 3)).not.toThrow()
     expect(() => send("session.execution.interrupted", "evt-stop", 4)).not.toThrow()
 
+    ctx.handlers.get("session.execution.interrupted")?.({
+      id: "evt-superseded",
+      created: 5,
+      type: "session.execution.interrupted",
+      data: { sessionID: "ses-live", reason: "superseded" },
+    })
+
     ;(cleanup as () => void)()
   })
 

@@ -65,6 +65,16 @@ export function mapExecutionEvent(type: ExecutionEventType): "running" | "comple
   }
 }
 
+/** Shutdown/supersede interruptions are lifecycle handoffs, not agent results. */
+export function isTransientInterruption(reason: unknown): boolean {
+  return reason === "shutdown" || reason === "superseded"
+}
+
+export interface ExecutionState {
+  readonly status: ReturnType<typeof mapExecutionEvent>
+  readonly created: number
+}
+
 export interface AgentTreeOptions {
   readonly statusOverrides?: ReadonlyMap<string, AgentNode["status"]>
   readonly statusNotes?: ReadonlyMap<string, string>
