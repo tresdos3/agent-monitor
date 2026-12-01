@@ -76,6 +76,9 @@ Phase 1 implements the Agent Command Center:
 - `src/ui/navigation/commands.ts` creates native session-navigation commands.
 - `normalize.ts` and `reducer.ts` remain pure and tested; timeline is bounded
   to 200 events.
+- Durable `session.execution.*` events produce `executionOverrides` that
+  `buildAgentTree()` applies before `outcome`, so Overview counters and agent
+  glyphs follow live runs instead of the session snapshot.
 
 ## Phase 2 state
 

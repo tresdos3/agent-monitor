@@ -415,6 +415,28 @@ describe("Phase 2 timeline and permission TUI setup", () => {
     ;(cleanup as () => void)()
   })
 
+  it("drives execution lifecycle handlers without crashing", async () => {
+    const ctx = makeContext()
+    const cleanup = await (monitor.setup as (context: unknown) => unknown)(ctx.context)
+
+    const send = (type: string, id: string, created: number) =>
+      ctx.handlers.get(type)?.({ id, created, type, data: { sessionID: "ses-live" } })
+
+    expect(() => send("session.execution.started", "evt-start", 1)).not.toThrow()
+    expect(() => send("session.execution.succeeded", "evt-done", 2)).not.toThrow()
+    expect(() => send("session.execution.failed", "evt-fail", 3)).not.toThrow()
+    expect(() => send("session.execution.interrupted", "evt-stop", 4)).not.toThrow()
+
+    ctx.handlers.get("session.execution.interrupted")?.({
+      id: "evt-superseded",
+      created: 5,
+      type: "session.execution.interrupted",
+      data: { sessionID: "ses-live", reason: "superseded" },
+    })
+
+    ;(cleanup as () => void)()
+  })
+
   it("disposes all subscriptions across repeated load cycles", async () => {
     for (let cycle = 0; cycle < 50; cycle++) {
       const ctx = makeContext()

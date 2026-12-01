@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest"
-import { appendEvent, buildAgentTree, mapSessionStatus, type SessionLike } from "../../application/reducer.js"
+import {
+  appendEvent,
+  buildAgentTree,
+  isTransientInterruption,
+  mapExecutionEvent,
+  mapSessionStatus,
+  type SessionLike,
+} from "../../application/reducer.js"
 import { EMPTY_TIMELINE, type NormalizedEvent } from "../../domain/model.js"
 
 function event(id: string): NormalizedEvent {
@@ -59,6 +66,43 @@ describe("buildAgentTree with live subagent state", () => {
       activeSessions: new Set(["ses-child"]),
     })
     expect(nodes[0].status).toBe("running")
+  })
+})
+
+describe("durable execution overrides", () => {
+  it("maps execution lifecycle events to statuses", () => {
+    expect(mapExecutionEvent("session.execution.started")).toBe("running")
+    expect(mapExecutionEvent("session.execution.succeeded")).toBe("completed")
+    expect(mapExecutionEvent("session.execution.failed")).toBe("failed")
+    expect(mapExecutionEvent("session.execution.interrupted")).toBe("idle")
+  })
+
+  it("classifies shutdown and supersede interruptions as transient handoffs", () => {
+    expect(isTransientInterruption("shutdown")).toBe(true)
+    expect(isTransientInterruption("superseded")).toBe(true)
+    expect(isTransientInterruption("user")).toBe(false)
+    expect(isTransientInterruption("inactivity")).toBe(false)
+  })
+
+  it("shows a new run even when the session has a stale outcome", () => {
+    const nodes = buildAgentTree([{ id: "ses-1", agent: "backend", outcome: "succeeded", status: "idle" }], {
+      executionOverrides: new Map([["ses-1", "running"]]),
+    })
+    expect(nodes[0].status).toBe("running")
+    expect(nodes[0].statusEvidence).toBe("observed")
+  })
+
+  it("keeps a terminal status over a late idle override", () => {
+    const nodes = buildAgentTree([{ id: "ses-1", agent: "backend", status: "idle" }], {
+      executionOverrides: new Map([["ses-1", "completed"]]),
+      statusOverrides: new Map([["ses-1", "idle"]]),
+    })
+    expect(nodes[0].status).toBe("completed")
+  })
+
+  it("falls back to the durable outcome when no execution is active", () => {
+    const nodes = buildAgentTree([{ id: "ses-1", agent: "backend", outcome: "failed" }])
+    expect(nodes[0].status).toBe("failed")
   })
 })
 

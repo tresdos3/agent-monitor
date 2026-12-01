@@ -3,6 +3,25 @@ import type { AgentDefinition } from "../../domain/agents.js"
 
 const BUILTIN_AGENT_IDS = new Set(["build", "plan", "general", "explore", "title", "summary", "compaction"])
 
+/** Built-in IDs used by the host for delegated/generic sessions. */
+export function isGenericAgentID(id: string | undefined): boolean {
+  return typeof id === "string" && BUILTIN_AGENT_IDS.has(id)
+}
+
+/**
+ * Delegated sessions report `agent: "general"`; the only honest signal for the
+ * project role is the session title. Returns a definition ID only on a clear
+ * prefix match, otherwise undefined (never a guessed agent).
+ */
+export function inferAgentFromTitle(
+  title: string | undefined,
+  definitions: readonly AgentDefinition[],
+): string | undefined {
+  if (!title) return undefined
+  const normalized = title.toLowerCase()
+  return definitions.find((definition) => normalized.startsWith(`${definition.id.toLowerCase()} `))?.id
+}
+
 export interface AgentLink {
   readonly sessionID: string
   readonly status: "running" | "idle" | "completed" | "failed" | "unknown"

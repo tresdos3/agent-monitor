@@ -6,7 +6,13 @@ import {
   permissionRequestToView,
   type PermissionView,
 } from "./adapters/permissions/permission.js"
-import { agentInfoToDefinition, filterVisibleDefinitions, linkDefinitions } from "./adapters/agents/definitions.js"
+import {
+  agentInfoToDefinition,
+  filterVisibleDefinitions,
+  inferAgentFromTitle,
+  isGenericAgentID,
+  linkDefinitions,
+} from "./adapters/agents/definitions.js"
 import { projectFromVcs } from "./adapters/git/vcs.js"
 import { inspectHarness } from "./adapters/harness/inspector.js"
 import { testEvidenceFromEvents } from "./adapters/project/test-evidence.js"
@@ -15,7 +21,15 @@ import { estimateCost, type ModelLike } from "./adapters/usage/pricing.js"
 import { usageFromTokens } from "./adapters/usage/usage.js"
 import { quotaNoticeFromEvents } from "./adapters/usage/quota.js"
 import { normalizeEvent, normalizeEvents } from "./application/normalize.js"
-import { buildAgentTree, mapSessionStatus, type SessionLike } from "./application/reducer.js"
+import {
+  buildAgentTree,
+  isTransientInterruption,
+  mapExecutionEvent,
+  mapSessionStatus,
+  type ExecutionEventType,
+  type ExecutionState,
+  type SessionLike,
+} from "./application/reducer.js"
 import {
   EVENT_KINDS,
   SEVERITIES,
@@ -84,6 +98,10 @@ export default Plugin.define({
     const [statusOverrides, setStatusOverrides] = createSignal<ReadonlyMap<string, "running" | "idle">>(new Map())
     const [statusNotes, setStatusNotes] = createSignal<ReadonlyMap<string, string>>(new Map())
     const [agentOverrides, setAgentOverrides] = createSignal<ReadonlyMap<string, string>>(new Map())
+    const [executionStates, setExecutionStates] = createSignal<ReadonlyMap<string, ExecutionState>>(new Map())
+    const executionOverrides = createMemo(
+      () => new Map([...executionStates()].map(([id, state]) => [id, state.status] as const)),
+    )
     const [activeSessions, setActiveSessions] = createSignal<ReadonlySet<string>>(new Set())
     const readWidth = () => context.renderer.terminalWidth || context.renderer.width || 80
     const readHeight = () => context.renderer.terminalHeight || 40
@@ -95,24 +113,50 @@ export default Plugin.define({
     }
     context.renderer.on("resize", onResize)
 
+    // Delegated sessions report `agent: "general"`, so their project role is
+    // inferred from a clear title prefix. Explicit selections always win.
+    const inferredAgents = createMemo(() => {
+      const visible = filterVisibleDefinitions(agentDefinitions())
+      const result = new Map<string, string>()
+      for (const session of sessions()) {
+        if (!session.parentID || !isGenericAgentID(session.agent)) continue
+        const inferred = inferAgentFromTitle(session.title, visible)
+        if (inferred) result.set(session.id, inferred)
+      }
+      return result
+    })
+    const effectiveAgentOverrides = createMemo(
+      () => new Map([...inferredAgents(), ...agentOverrides()]),
+    )
+
     const nodes = createMemo(() =>
       buildAgentTree(sessions(), {
         statusOverrides: statusOverrides(),
         statusNotes: statusNotes(),
         activeSessions: activeSessions(),
-        agentOverrides: agentOverrides(),
+        agentOverrides: effectiveAgentOverrides(),
+        executionOverrides: executionOverrides(),
       }),
     )
+    // Only sessions with a live signal observed by this monitor instance may
+    // drive a definition. Historical sessions from before the plugin loaded
+    // must not mark unused agents as completed.
+    const observedSessions = createMemo(
+      () => new Set([...executionStates().keys(), ...statusOverrides().keys(), ...activeSessions()]),
+    )
+
     const definitions = createMemo(() =>
       linkDefinitions(
         filterVisibleDefinitions(agentDefinitions()),
-        nodes().map((node) => ({
-          id: node.id,
-          agent: node.agent,
-          lastActivity: node.lastActivity,
-          status: node.status === "waiting" ? "unknown" : node.status,
-          statusNote: node.statusNote,
-        })),
+        nodes()
+          .filter((node) => observedSessions().has(node.id))
+          .map((node) => ({
+            id: node.id,
+            agent: node.agent,
+            lastActivity: node.lastActivity,
+            status: node.status === "waiting" ? "unknown" : node.status,
+            statusNote: node.statusNote,
+          })),
       ),
     )
     const filteredTimeline = createMemo(() => ({
@@ -364,9 +408,18 @@ export default Plugin.define({
         const normalized = normalizeEvent(event)
         if (!normalized) return
         const sessionID = event.data?.sessionID
-        if (typeof sessionID === "string") terminalSessions.delete(sessionID)
+        if (typeof sessionID === "string") {
+          terminalSessions.delete(sessionID)
+          setExecutionStates((previous) =>
+            new Map(previous).set(sessionID, {
+              status: "running",
+              created: typeof event.created === "number" ? event.created : Date.now(),
+            }),
+          )
+        }
         setTimeline((state) => appendUnique(state, normalized, 200))
         setRunning((count) => count + 1)
+        scheduleRefresh()
       }),
     )
 
@@ -381,13 +434,45 @@ export default Plugin.define({
           setRunning((count) => Math.max(0, count - 1))
           const sessionID = event.data?.sessionID
           if (typeof sessionID !== "string") return
+          const reason = (event.data as { reason?: unknown })?.reason
+          const created = typeof event.created === "number" ? event.created : Date.now()
+
+          // A shutdown or supersede is a lifecycle handoff, not an agent
+          // result. Treating it as terminal would show a false "interrupted"
+          // row and cancel the running state of the replacement execution.
+          if (type === "session.execution.interrupted" && isTransientInterruption(reason)) {
+            terminalSessions.delete(sessionID)
+            setExecutionStates((previous) => {
+              if (!previous.has(sessionID)) return previous
+              const next = new Map(previous)
+              next.delete(sessionID)
+              return next
+            })
+            setStatusNotes((previous) => {
+              if (!previous.has(sessionID)) return previous
+              const next = new Map(previous)
+              next.delete(sessionID)
+              return next
+            })
+            scheduleRefresh()
+            return
+          }
+
+          // Events may arrive out of order; a newer execution wins.
+          const current = executionStates().get(sessionID)
+          if (current && current.created > created) return
+
           terminalSessions.add(sessionID)
+          setExecutionStates((previous) =>
+            new Map(previous).set(sessionID, { status: mapExecutionEvent(type), created }),
+          )
           setStatusOverrides((previous) => {
             const next = new Map(previous)
             next.delete(sessionID)
             return next
           })
           setStatusNotes((previous) => new Map(previous).set(sessionID, terminalNotes[type] ?? "finished"))
+          scheduleRefresh()
         }),
       )
     }
@@ -480,6 +565,13 @@ export default Plugin.define({
                 next.delete(sessionID)
                 return next
               })
+              setExecutionStates((previous) => {
+                if (!previous.has(sessionID)) return previous
+                const next = new Map(previous)
+                next.delete(sessionID)
+                return next
+              })
+              terminalSessions.delete(sessionID)
             }
           }
           const normalized = normalizeEvent(event)
@@ -496,15 +588,23 @@ export default Plugin.define({
         const rawStatus = typeof data?.status?.type === "string" ? data.status.type : undefined
         if (sessionID && rawStatus) {
           const mapped = mapSessionStatus(rawStatus)
-          if (!terminalSessions.has(sessionID)) {
-            setStatusOverrides((previous) => new Map(previous).set(sessionID, mapped.status))
+          const hasExecution = executionOverrides().has(sessionID)
+          if (!hasExecution) {
+            if (!terminalSessions.has(sessionID)) {
+              setStatusOverrides((previous) => new Map(previous).set(sessionID, mapped.status))
+            }
+            setStatusNotes((previous) => {
+              const next = new Map(previous)
+              if (mapped.note) next.set(sessionID, mapped.note)
+              else next.delete(sessionID)
+              return next
+            })
+          } else if (mapped.note) {
+            // A retry is a host-observed event, not an inferred agent state.
+            // Keep the running execution but surface the note.
+            const note = mapped.note
+            setStatusNotes((previous) => new Map(previous).set(sessionID, note))
           }
-          setStatusNotes((previous) => {
-            const next = new Map(previous)
-            if (mapped.note) next.set(sessionID, mapped.note)
-            else next.delete(sessionID)
-            return next
-          })
         }
         const normalized = normalizeEvent(event)
         if (normalized) setTimeline((state) => appendUnique(state, normalized, 200))

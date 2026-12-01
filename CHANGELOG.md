@@ -12,6 +12,13 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+- Overview counters and agent glyphs now follow the durable execution lifecycle.
+  `session.execution.started` sets a running state, terminal events set
+  completed/failed/interrupted, and `buildAgentTree()` prefers those overrides
+  over stale session outcomes (fixes #5). A late `session.status` event can no
+  longer hide a running agent or revive a completed one. Interrupted executions
+  with reason `shutdown`/`superseded` are lifecycle handoffs, not results, so
+  they no longer show a false `interrupted` row or cancel the next run.
 - `CURRENT ACTIVITY` now follows live agent switches. The TUI subscribes to
   `session.agent.selected` and applies an observed agent override, so the
   sidebar and Overview panel no longer show the agent captured when the
@@ -35,6 +42,11 @@ All notable changes to this project are documented here.
 
 ### Changed
 
+- The fake repository gained scenario 10 and six monitor-observation
+  validations (live execution, transient/terminal interruptions, retry notes,
+  delegated-role inference, and observed-only definition linking). The fixture
+  baseline is now 9 passed / 1 intentional failure; the LAB verifier checks
+  both counts.
 - Added regression coverage for duplicate agent IDs (stale running + newer
   completed), RPC-safe normalization, and quota detection; extended the LAB
   verifier with harness evidence labels, a visible changed-file check, and a

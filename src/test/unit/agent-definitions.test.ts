@@ -1,6 +1,12 @@
 import type { AgentInfo } from "@opencode/client"
 import { describe, expect, it } from "vitest"
-import { agentInfoToDefinition, filterVisibleDefinitions, linkDefinitions } from "../../adapters/agents/definitions.js"
+import {
+  agentInfoToDefinition,
+  filterVisibleDefinitions,
+  inferAgentFromTitle,
+  isGenericAgentID,
+  linkDefinitions,
+} from "../../adapters/agents/definitions.js"
 
 function info(id: string, mode: "subagent" | "primary" | "all" = "subagent", hidden = false): AgentInfo {
   return {
@@ -73,6 +79,27 @@ describe("linkDefinitions", () => {
     ])
     expect(linked[0].status).toBe("running")
     expect(linked[0].runningSessionID).toBe("ses-new")
+  })
+})
+
+describe("subagent inference", () => {
+  const definitions = [agentInfoToDefinition(info("reviewer")), agentInfoToDefinition(info("tester"))]
+
+  it("recognizes generic host agent IDs", () => {
+    expect(isGenericAgentID("general")).toBe(true)
+    expect(isGenericAgentID("build")).toBe(true)
+    expect(isGenericAgentID("reviewer")).toBe(false)
+    expect(isGenericAgentID(undefined)).toBe(false)
+  })
+
+  it("infers a delegated role from a clear title prefix", () => {
+    expect(inferAgentFromTitle("Reviewer reviews M8 implementation", definitions)).toBe("reviewer")
+    expect(inferAgentFromTitle("Tester executes M8 verification", definitions)).toBe("tester")
+  })
+
+  it("does not guess when the title has no matching prefix", () => {
+    expect(inferAgentFromTitle("Design patrol usage", definitions)).toBeUndefined()
+    expect(inferAgentFromTitle(undefined, definitions)).toBeUndefined()
   })
 })
 

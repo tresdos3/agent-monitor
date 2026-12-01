@@ -45,19 +45,55 @@ export function mapSessionStatus(status: string): { readonly status: "running" |
   return { status: "idle" }
 }
 
+export type ExecutionEventType =
+  | "session.execution.started"
+  | "session.execution.succeeded"
+  | "session.execution.failed"
+  | "session.execution.interrupted"
+
+/** Map durable lifecycle events to the status they imply for the session. */
+export function mapExecutionEvent(type: ExecutionEventType): "running" | "completed" | "failed" | "idle" {
+  switch (type) {
+    case "session.execution.started":
+      return "running"
+    case "session.execution.succeeded":
+      return "completed"
+    case "session.execution.failed":
+      return "failed"
+    case "session.execution.interrupted":
+      return "idle"
+  }
+}
+
+/** Shutdown/supersede interruptions are lifecycle handoffs, not agent results. */
+export function isTransientInterruption(reason: unknown): boolean {
+  return reason === "shutdown" || reason === "superseded"
+}
+
+export interface ExecutionState {
+  readonly status: ReturnType<typeof mapExecutionEvent>
+  readonly created: number
+}
+
 export interface AgentTreeOptions {
   readonly statusOverrides?: ReadonlyMap<string, AgentNode["status"]>
   readonly statusNotes?: ReadonlyMap<string, string>
   readonly activeSessions?: ReadonlySet<string>
   /** Live `session.agent.selected` overrides keyed by session ID. */
   readonly agentOverrides?: ReadonlyMap<string, string>
+  /**
+   * Durable execution-lifecycle status. Wins over session outcomes and cache
+   * values so a new run is not masked by a previous run's outcome.
+   */
+  readonly executionOverrides?: ReadonlyMap<string, ReturnType<typeof mapExecutionEvent>>
 }
 
 /**
  * Build the agent tree from sessions. Status is derived only from observed
  * host data; "waiting" is not invented here because V2 has no such
- * first-class session state. Event overrides and server-active sessions win
- * over potentially stale cache values.
+ * first-class session state. Durable execution overrides win over session
+ * outcomes and cache values; transient event overrides and server-active
+ * sessions are secondary.
  */
 export function buildAgentTree(sessions: readonly SessionLike[], options: AgentTreeOptions = {}): AgentNode[] {
   return sessions.map((session) => {
@@ -65,7 +101,11 @@ export function buildAgentTree(sessions: readonly SessionLike[], options: AgentT
     let statusEvidence: AgentNode["statusEvidence"] = "missing"
 
     const override = options.statusOverrides?.get(session.id)
-    if (session.outcome === "failed") {
+    const execution = options.executionOverrides?.get(session.id)
+    if (execution) {
+      status = execution
+      statusEvidence = "observed"
+    } else if (session.outcome === "failed") {
       status = "failed"
       statusEvidence = "observed"
     } else if (session.outcome === "succeeded") {
